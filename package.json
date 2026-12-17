@@ -1,0 +1,1 @@
+{"description":"Fábrica de reels verticales 9:16 tipo Code Art: guion, imágenes, voz, subtítulos y MP4.","engines":{"node":">=18"},"name":"reelsfactory-mx","private":true,"scripts":{"render:demo":"node scripts/render-demo.mjs","start":"node server.mjs","test":"node scripts/test-persistence.mjs"},"type":"module","version":"0.1.0"}

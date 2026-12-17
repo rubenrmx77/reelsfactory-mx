@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ReelsFactory MX</title>
+<meta name="theme-color" content="#0b1020">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>🎬 ReelsFactory MX</h1>
+  <p id="modeBadge" class="badge">Modo local: tus proyectos se guardan en este teléfono/navegador.</p>
+</header>
+
+<nav class="tabs" aria-label="Secciones">
+  <button data-tab="nuevo" class="active">Nuevo reel</button>
+  <button data-tab="mis">Mis reels</button>
+  <button data-tab="plantillas">Plantillas</button>
+  <button data-tab="descargar">Descargar</button>
+</nav>
+
+<main>
+<section id="tab-nuevo" class="tab active">
+  <label>Tu marca (sale en el video)
+    <input id="brand" value="EL RUBAS" maxlength="24">
+  </label>
+  <label>Plantilla
+    <select id="template"></select>
+  </label>
+  <label>Idea o tema
+    <input id="idea" placeholder="Ej. Por qué la turbina de un avión no se cae" maxlength="120">
+  </label>
+  <button id="btnScript" class="primary">1) Crear guion por escenas</button>
+
+  <div id="scenes"></div>
+
+  <div class="card">
+    <h2>Costo estimado</h2>
+    <p id="costText">Con imágenes de plantilla y voz del teléfono: <strong>$0.00 USD</strong>.</p>
+    <label>Tope de gasto por reel (USD)
+      <input id="maxCost" type="number" min="0" step="0.10" value="1.50">
+    </label>
+    <label class="check"><input id="useRunpod" type="checkbox"> Usar RunPod para imágenes IA (opcional, requiere clave en el servidor)</label>
+    <p class="hint">Nada se genera con costo sin que veas el estimado y apruebes. La clave de RunPod nunca va en el código.</p>
+  </div>
+
+  <button id="btnPreview" class="primary">2) Vista previa</button>
+  <div class="phone"><canvas id="preview" width="720" height="1280"></canvas></div>
+  <p id="status" role="status"></p>
+  <button id="btnExport" class="primary">3) Exportar video 720×1280</button>
+  <button id="btnCarousel">Exportar carrusel (imágenes)</button>
+  <div id="downloads"></div>
+</section>
+
+<section id="tab-mis" class="tab">
+  <h2>Mis reels guardados</h2>
+  <p class="hint">Al recargar la página, tus proyectos siguen aquí. Con Firebase conectado se guardan también en la nube.</p>
+  <div id="projectList"></div>
+</section>
+
+<section id="tab-plantillas" class="tab">
+  <h2>Plantillas</h2>
+  <div id="templateList"></div>
+</section>
+
+<section id="tab-descargar" class="tab">
+  <h2>Descargar</h2>
+  <p>El último video exportado aparece aquí y en «Nuevo reel».</p>
+  <div id="downloadList"></div>
+</section>
+</main>
+
+<footer><small>ReelsFactory MX · Código abierto · Hecho para YouTube Shorts, TikTok y Facebook</small></footer>
+<script src="app.js"></script>
+</body>
+</html>
