@@ -8,8 +8,8 @@ Código abierto, tuyo, guardado en GitHub. Nada depende de Google AI Studio.
 
 1. Abre la app en tu teléfono.
 2. Escribe **una sola idea** con pocas palabras. Ejemplo: «curiosidades de motos». También acepta ideas largas, sin truncarlas.
-3. Toca **Crear reel**. La app arma sola un reel de **15 segundos** (puedes cambiar la duración): guion en escenas, **imágenes** generadas por escena, **música** integrada, **tu voz de firma** (grabación real de EL RUBAS al inicio) y **voz** del teléfono en español en la vista previa. Costo **$0.00**.
-4. Toca **Descargar video** o **Descargar carrusel**. Tu voz de firma y la música sí van dentro del video descargado. La voz que lee las escenas se escucha en la vista previa, porque el navegador no permite grabar la voz del teléfono dentro del archivo (si la quieres en el video, grábala encima al subirlo a TikTok/YouTube). Si quieres, abre «Ver o editar las escenas» para cambiar textos.
+3. Toca **Crear reel**. La app arma sola un reel de **15 segundos** (puedes cambiar la duración): guion en escenas, **imágenes** generadas por escena, **música** integrada y **voz** del teléfono en español narrando cada escena desde la primera en la vista previa. Costo **$0.00**.
+4. Toca **Descargar video** o **Descargar carrusel**. La música sí va dentro del video descargado. La voz que lee las escenas se escucha en la vista previa, porque el navegador no permite grabar la voz del teléfono dentro del archivo (si la quieres en el video, grábala encima al subirlo a TikTok/YouTube). Tu frase grabada ya no suena automática en cada reel. Si quieres, abre «Ver o editar las escenas» para cambiar textos.
 5. Todo queda en **Mis reels guardados** (abajo): al recargar o cerrar y abrir, tus proyectos y videos siguen ahí.
 
 ## Dónde se guardan tus cosas (que no se pierdan)
@@ -94,12 +94,19 @@ examples/          Proyecto de ejemplo
 - Reel con imágenes IA de RunPod: estimado visible antes de generar, con tope configurable.
 - Firebase plan gratuito alcanza para empezar; si crece, pago por uso.
 
-## Tu voz de firma (EL RUBAS)
+## Tu voz grabada (EL RUBAS), solo opcional
 
 La app trae incrustada una frase corta de tu voz real, tomada de tu primer
-video del Clásico (`voz-rubas.js`, en `public/` y `docs/`). Suena como intro
-al inicio de cada reel, en la vista previa y mezclada dentro del video
-descargado junto con la música. Es tu grabación como firma, **no** clonación
-de voz que lea textos nuevos: eso no se puede gratis dentro del navegador.
-Va en base64 dentro de un archivo de texto porque el conector de GitHub solo
-sube texto UTF-8, no binarios MP3; así GitHub Pages la sirve sin servidor.
+video del Clásico (`voz-rubas.js`, en `public/` y `docs/`), pero **ya no
+suena automática**: no entra en la vista previa ni en el video descargado,
+para que no repita la frase de fútbol en cada reel. Solo se escucha si tocas
+**«Escuchar mi voz»** en Opciones (apagado por defecto).
+
+La narración de cada reel la hace la voz del teléfono leyendo el texto de
+cada escena desde la primera. Tu voz **clonada** leyendo textos nuevos no se
+puede gratis dentro del navegador; eso sería HeyGen o RunPod, con costo y
+tu aprobación antes de gastar.
+
+La frase va en base64 dentro de un archivo de texto porque el conector de
+GitHub solo sube texto UTF-8, no binarios MP3; así GitHub Pages la sirve sin
+servidor.

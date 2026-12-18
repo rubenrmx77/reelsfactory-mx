@@ -237,10 +237,11 @@ function startMusic(audioCtx, destination) {
 }
 
 
-/* Voz de Rubén como firma: su grabación real (voz-rubas.js) suena al inicio,
-   en la vista previa y mezclada dentro del video descargado.
-   No es clonación: no lee textos nuevos, es su frase grabada de intro. */
-async function prepareSignature(audioCtx, destination) {
+/* Frase grabada de Rubén (voz-rubas.js): SOLO se reproduce si él toca
+   «Escuchar mi voz». Nunca suena automática en la vista previa ni se mezcla
+   en el video descargado, para que no repita la frase de fútbol en cada reel.
+   No es clonación: no lee textos nuevos. */
+async function prepareVoiceClip(audioCtx, destination) {
   try {
     const b64 = window.VOZ_RUBAS_MP3_BASE64;
     if (!b64) return null;
@@ -256,11 +257,11 @@ async function prepareSignature(audioCtx, destination) {
   } catch { return null; }
 }
 
-async function playScenes(withVoice, skipFirstVoice = false) {
+async function playScenes(withVoice) {
   const ctx = $('#preview').getContext('2d');
   for (let i = 0; i < current.scenes.length; i++) {
     const s = current.scenes[i];
-    if (withVoice && !(skipFirstVoice && i === 0)) speak(s.text);
+    if (withVoice) speak(s.text); // narra desde la primera escena
     // Dibuja ya la escena, aunque la animación falle o se pause.
     drawScene(ctx, s, templateOf(), current.brand, 0, i, current.scenes.length);
     const start = performance.now();
@@ -283,7 +284,7 @@ async function playScenes(withVoice, skipFirstVoice = false) {
 async function preview() {
   if (!current || busy) return;
   busy = true; setButtons();
-  let stopMusic = null; let audioCtx = null; let startSignature = null;
+  let stopMusic = null; let audioCtx = null;
   try {
     // Primero se ve el reel; el audio es extra y nunca lo bloquea.
     drawScene($('#preview').getContext('2d'), current.scenes[0], templateOf(), current.brand, 0, 0, current.scenes.length);
@@ -291,11 +292,9 @@ async function preview() {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === 'suspended') await withTimeout(audioCtx.resume(), 1500, 'audio pausado').catch(() => {});
       stopMusic = startMusic(audioCtx, audioCtx.destination);
-      startSignature = await prepareSignature(audioCtx, audioCtx.destination);
     } catch { /* sin música en este navegador: se ve igual */ }
-    if (startSignature) { try { startSignature(); } catch { startSignature = null; } }
-    await playScenes(true, Boolean(startSignature));
-    setStatus(`Así quedó: ${current.scenes.reduce((a, x) => a + x.seconds, 0)} segundos con imágenes, música, tu voz de firma y voz de lectura. Descarga el video o el carrusel.`);
+    await playScenes(true);
+    setStatus(`Así quedó: ${current.scenes.reduce((a, x) => a + x.seconds, 0)} segundos con imágenes, música y narración de cada escena. Descarga el video o el carrusel.`);
   } catch {
     setStatus('Tu reel está creado. Toca «Ver otra vez» o descarga el video.');
     try { drawScene($('#preview').getContext('2d'), current.scenes[0], templateOf(), current.brand, 0, 0, current.scenes.length); } catch { /* nada */ }
@@ -303,6 +302,24 @@ async function preview() {
     if (stopMusic) stopMusic();
     if (audioCtx) { try { await withTimeout(audioCtx.close(), 1000, 'cerrar audio'); } catch { /* ya cerrado */ } }
     busy = false; setButtons();
+  }
+}
+
+/* Botón opcional «Escuchar mi voz»: apagado por defecto. Solo este toque
+   reproduce la frase grabada; nunca entra automática al reel. */
+async function playMyVoice() {
+  let audioCtx = null;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') await withTimeout(audioCtx.resume(), 1500, 'audio pausado').catch(() => {});
+    const playClip = await prepareVoiceClip(audioCtx, audioCtx.destination);
+    if (!playClip) { setStatus('No se pudo reproducir tu voz en este navegador.'); return; }
+    playClip();
+    setStatus('Escuchando tu voz grabada. No va automática en tus reels.');
+    setTimeout(() => { try { audioCtx.close(); } catch { /* ya cerrado */ } }, 6000);
+  } catch {
+    setStatus('No se pudo reproducir tu voz en este navegador.');
+    if (audioCtx) { try { audioCtx.close(); } catch { /* ya cerrado */ } }
   }
 }
 
@@ -315,12 +332,11 @@ async function exportVideo() {
   if (!current || busy) return;
   const canvas = $('#preview'); const ctx = canvas.getContext('2d');
   let stream = canvas.captureStream(30);
-  let stopMusic = null; let audioCtx = null; let startSignature = null;
+  let stopMusic = null; let audioCtx = null;
   try {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const audioDest = audioCtx.createMediaStreamDestination();
     stopMusic = startMusic(audioCtx, audioDest);
-    startSignature = await prepareSignature(audioCtx, audioDest);
     stream = new MediaStream([...stream.getVideoTracks(), ...audioDest.stream.getAudioTracks()]);
   } catch { /* exporta sin música si el navegador no deja */ }
   const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
@@ -331,9 +347,8 @@ async function exportVideo() {
     const rec = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:6_000_000 });
     const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const done = new Promise((r) => { rec.onstop = r; });
-    rec.start(250); setStatus('Grabando tu reel con tu voz y música… no cierres la app.');
-    if (startSignature) { try { startSignature(); } catch { /* sigue sin firma */ } }
-    await playScenes(true, Boolean(startSignature));
+    rec.start(250); setStatus('Grabando tu reel con música… no cierres la app.');
+    await playScenes(true);
     rec.stop(); await done;
     const ext = mime.includes('mp4') ? 'mp4' : 'webm';
     const blob = new Blob(chunks, { type:mime });
@@ -443,6 +458,7 @@ function init() {
     setStatus('Listo: toca «Crear reel».');
   });
   $('#btnPreview').onclick = preview;
+  $('#btnMyVoice').onclick = playMyVoice;
   $('#btnExport').onclick = exportVideo;
   $('#btnCarousel').onclick = exportCarousel;
   $('#idea').addEventListener('keydown', (e) => {
