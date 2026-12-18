@@ -74,22 +74,46 @@ function cleanIdea(idea) {
 
 function makeScript(idea, template, totalSeconds) {
   // Prompt corto o largo: el texto completo se guarda tal cual en el proyecto.
-  // Para las escenas se usa un tema breve (primera frase / primeras palabras)
-  // para que el texto en pantalla se lea bien en 15 segundos.
   const completa = cleanIdea(idea) || 'un dato curioso';
   const primeraFrase = completa.split(/(?<=[.!?])\s+/)[0].replace(/[.!?]+$/, '');
   const palabras = primeraFrase.split(' ');
   const tema = palabras.length > 10 ? palabras.slice(0, 10).join(' ') : primeraFrase;
   const temaFrase = tema.charAt(0).toLowerCase() + tema.slice(1);
-  const texts = [
-    `${template.hook} ${tema}.`,
-    `Esto es lo que casi nadie te cuenta de ${temaFrase}.`,
-    `La clave está en los detalles: por eso ${temaFrase} sorprende a todos.`,
-    `Si lo aplicas o lo compartes, vas a ver la diferencia.`,
-    `¿Cuál dato te sorprendió más? Comenta y sigue para más.`,
-  ];
-  const perScene = Math.max(3, Math.round(totalSeconds / texts.length));
-  return texts.map((text, i) => ({ id:i + 1, title:template.titles[i], text, seconds:perScene }));
+  const perScene = Math.max(3, Math.round(totalSeconds / 5));
+  let scenes;
+  if (/(moto|motocicleta)/i.test(completa)) {
+    scenes = [
+      { title:'¿Sabías esto?', icon:'🏍️', tag:'🏁 DATO CURIOSO',
+        text:'¿Sabías esto de las motos? La última te va a sorprender.' },
+      { title:'La primera moto', icon:'🪵', tag:'🪵 ERA DE MADERA',
+        stat:{ from:1800, value:1885, label:'AÑO DE LA PRIMERA MOTO' },
+        text:'La primera moto era de madera y corría solo 12 kilómetros por hora.' },
+      { title:'Antes vs hoy', icon:'⚡', tag:'⚖️ COMPARACIÓN',
+        compare:{ leftIcon:'🪵', leftLabel:'1885', leftValue:'12 km/h', leftBar:0.12,
+                  rightIcon:'🏍️', rightLabel:'Kawasaki H2R', rightValue:'400+ km/h', rightBar:1 },
+        text:'Hoy una Kawasaki H2R supera los 400 kilómetros por hora en pruebas.' },
+      { title:'El casco salva', icon:'⛑️', tag:'🛡️ SEGURIDAD', zoom:true,
+        text:'Un casco bien ajustado reduce muchísimo el riesgo de morir en un choque.' },
+      { title:'Tu turno', icon:'💬', tag:'❤️ 💬 ↗', cierre:true,
+        text:'¿Cuál dato te sorprendió más? Comenta y sigue para más.' },
+    ];
+  } else {
+    const numero = (completa.match(/\d+/) || [])[0];
+    scenes = [
+      { title:'El gancho', icon:template.emoji, tag:'🔥 DATO CURIOSO',
+        text:`${template.hook} ${tema}.` },
+      { title:'El dato', icon:'🔢', tag:'📌 EL DATO',
+        stat:{ from:0, value:Number(numero) || 3, label:numero ? 'EL NÚMERO CLAVE' : 'DATOS QUE VIENEN' },
+        text:`Esto es lo que casi nadie te cuenta de ${temaFrase}.` },
+      { title:'La clave', icon:'🔍', tag:'🔍 EL DETALLE', zoom:true,
+        text:`La clave está en los detalles: por eso ${temaFrase} sorprende a todos.` },
+      { title:'El ejemplo', icon:'💡', tag:'💡 EJEMPLO',
+        text:'Si lo aplicas o lo compartes, vas a ver la diferencia.' },
+      { title:'Tu turno', icon:'💬', tag:'❤️ 💬 ↗', cierre:true,
+        text:'¿Cuál dato te sorprendió más? Comenta y sigue para más.' },
+    ];
+  }
+  return scenes.map((sc, i) => ({ id:i + 1, seconds:perScene, ...sc }));
 }
 
 const templateOf = () => current
@@ -108,87 +132,156 @@ function renderScenes() {
   }));
 }
 
-/* ---------- Dibujo vertical 720x1280 ---------- */
-function wrap(ctx, text, x, y, maxWidth, lineHeight) {
-  const words = text.split(' '); let line = ''; let yy = y;
-  for (const w of words) {
-    const test = line ? line + ' ' + w : w;
-    if (ctx.measureText(test).width > maxWidth && line) { ctx.fillText(line, x, yy); line = w; yy += lineHeight; }
-    else line = test;
-  }
-  if (line) ctx.fillText(line, x, yy);
-  return yy;
+/* ---------- Dibujo vertical 720x1280: INFOGRAFÍA ANIMADA ----------
+   Estilo del video de referencia: fondo oscuro con foco, objeto central
+   grande, subtítulos karaoke palabra por palabra, contadores animados,
+   comparaciones lado a lado, etiquetas y cierre con pregunta. */
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+let karaoke = { scene:-1, word:-1 }; // lo actualiza la voz (onboundary) si el teléfono lo reporta
+
+function rr(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function pill(ctx, text, cx, y, accent) {
+  ctx.font = 'bold 30px system-ui';
+  const w = ctx.measureText(text).width + 44;
+  ctx.fillStyle = accent; rr(ctx, cx - w / 2, y - 34, w, 52, 26); ctx.fill();
+  ctx.fillStyle = '#111111'; ctx.textAlign = 'center'; ctx.fillText(text, cx, y + 3);
+}
+
+/* Subtítulos karaoke: palabra actual resaltada, dichas en blanco,
+   las que vienen atenuadas; números y palabras clave en color acento. */
+function drawKaraoke(ctx, text, progress, index, accent, startY) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const current = (karaoke.scene === index && karaoke.word >= 0)
+    ? Math.min(words.length - 1, karaoke.word)
+    : Math.min(words.length - 1, Math.floor(progress * words.length));
+  ctx.font = 'bold 54px system-ui';
+  const space = ctx.measureText(' ').width, maxW = 630, lineH = 70;
+  const lines = [[]]; let lineW = 0;
+  words.forEach((w, i) => {
+    const ww = ctx.measureText(w).width;
+    if (lineW && lineW + space + ww > maxW) { lines.push([]); lineW = 0; }
+    lines[lines.length - 1].push({ w, i, ww });
+    lineW += (lineW ? space : 0) + ww;
+  });
+  lines.forEach((line, li) => {
+    const totalW = line.reduce((a, x) => a + x.ww, 0) + space * (line.length - 1);
+    let x = 360 - totalW / 2;
+    const y = startY + li * lineH;
+    line.forEach(({ w, i, ww }) => {
+      const esClave = /\d/.test(w) || w.length >= 9;
+      if (i === current) {
+        ctx.fillStyle = accent; rr(ctx, x - 8, y - 46, ww + 16, 62, 14); ctx.fill();
+        ctx.fillStyle = '#111111';
+      } else if (i < current) ctx.fillStyle = esClave ? accent : '#ffffff';
+      else ctx.fillStyle = esClave ? 'rgba(250,204,21,.55)' : 'rgba(255,255,255,.45)';
+      ctx.textAlign = 'left'; ctx.fillText(w, x, y);
+      x += ww + space;
+    });
+  });
+  return startY + lines.length * lineH;
+}
+
+function drawCompare(ctx, cmp, progress, accent) {
+  const p = easeOut(Math.min(1, progress * 1.4));
+  const cols = [
+    { x:55, icon:cmp.leftIcon, label:cmp.leftLabel, value:cmp.leftValue, bar:cmp.leftBar },
+    { x:385, icon:cmp.rightIcon, label:cmp.rightLabel, value:cmp.rightValue, bar:cmp.rightBar },
+  ];
+  cols.forEach((c, i) => {
+    ctx.fillStyle = 'rgba(255,255,255,.08)'; rr(ctx, c.x, 500, 280, 330, 28); ctx.fill();
+    ctx.strokeStyle = i ? accent : 'rgba(255,255,255,.35)'; ctx.lineWidth = i ? 5 : 2;
+    rr(ctx, c.x, 500, 280, 330, 28); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.font = '110px system-ui';
+    ctx.fillText(c.icon, c.x + 140, 640);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 36px system-ui';
+    ctx.fillText(c.label, c.x + 140, 700);
+    ctx.fillStyle = accent; ctx.font = 'bold 44px system-ui';
+    ctx.fillText(c.value, c.x + 140, 752);
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; rr(ctx, c.x + 30, 782, 220, 22, 11); ctx.fill();
+    ctx.fillStyle = accent; rr(ctx, c.x + 30, 782, Math.max(22, 220 * c.bar * p), 22, 11); ctx.fill();
+  });
+  ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(360, 665, 42, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#111111'; ctx.font = 'bold 34px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText('VS', 360, 677);
 }
 
 function drawScene(ctx, scene, template, brand, progress = 0, index = 0, total = 5) {
-  const W = 720, H = 1280;
-  const grad = ctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, template.colors[0]); grad.addColorStop(1, template.colors[1]);
-  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-  drawSceneImage(ctx, template, index, progress);
-  const scale = 1 + progress * 0.08;
-  ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(scale, scale); ctx.translate(-W / 2, -H / 2);
-  ctx.textAlign = 'center'; ctx.font = '220px system-ui';
-  ctx.fillText(template.emoji, W / 2, 430);
-  ctx.restore();
-  ctx.fillStyle = template.accent; ctx.font = 'bold 44px system-ui'; ctx.textAlign = 'center';
-  ctx.fillText(scene.title.toUpperCase(), W / 2, 560);
-  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 56px system-ui';
-  wrap(ctx, scene.text, W / 2, 680, 620, 70);
-  ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(40, H - 120, W - 80, 10);
-  ctx.fillStyle = template.accent; ctx.fillRect(40, H - 120, (W - 80) * ((index + progress) / total), 10);
-  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 40px system-ui';
-  ctx.fillText(brand || 'EL RUBAS', W / 2, H - 50);
-}
-
-
-/* Imagen de cada escena: ilustración generada en la app (sin costo, sin internet). */
-function drawSceneImage(ctx, template, index, progress) {
-  const W = 720, H = 1280;
-  ctx.save();
-  ctx.globalAlpha = 0.5;
-  ctx.fillStyle = template.accent;
-  const drift = progress * 60;
-  if (index % 5 === 0) {           // sol y montañas
-    ctx.beginPath(); ctx.arc(540 - drift, 250, 110, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 0.35; ctx.fillStyle = '#000000';
-    ctx.beginPath(); ctx.moveTo(0, 520); ctx.lineTo(240, 300); ctx.lineTo(480, 520); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(300, 520); ctx.lineTo(540, 330); ctx.lineTo(720, 520); ctx.closePath(); ctx.fill();
-  } else if (index % 5 === 1) {    // círculos
-    for (let i = 0; i < 6; i++) {
-      ctx.beginPath();
-      ctx.arc(90 + i * 115, 210 + (i % 2) * 130 - drift / 2, 46 + (i % 3) * 18, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (index % 5 === 2) {    // franjas diagonales
-    ctx.rotate(-0.35);
-    for (let i = -2; i < 9; i++) ctx.fillRect(i * 130 + drift, -200, 52, 900);
-  } else if (index % 5 === 3) {    // ondas
-    ctx.lineWidth = 26; ctx.strokeStyle = template.accent;
-    for (let r = 0; r < 4; r++) {
-      ctx.beginPath();
-      for (let x = 0; x <= W; x += 20) {
-        const y = 200 + r * 90 + Math.sin((x + drift * 4) / 70) * 34;
-        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-  } else {                          // estrellas / destellos
-    for (let i = 0; i < 26; i++) {
-      const x = (i * 173) % W, y = 90 + ((i * 211) % 420);
-      ctx.beginPath(); ctx.arc(x, y, 5 + (i % 4) * 3, 0, Math.PI * 2); ctx.fill();
-    }
+  const W = 720, H = 1280, accent = template.accent === '#ffffff' ? '#facc15' : template.accent;
+  const p = Math.max(0, Math.min(1, progress));
+  // Fondo oscuro con foco central y viñeta
+  const bg = ctx.createRadialGradient(W/2, 470, 80, W/2, 560, 900);
+  bg.addColorStop(0, '#2b2b33'); bg.addColorStop(0.45, '#141419'); bg.addColorStop(1, '#050507');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  const foco = ctx.createRadialGradient(W/2, 450, 40, W/2, 450, 380);
+  foco.addColorStop(0, 'rgba(255,240,200,.28)'); foco.addColorStop(1, 'rgba(255,240,200,0)');
+  ctx.fillStyle = foco; ctx.fillRect(0, 0, W, H);
+  // Piso / sombra del objeto
+  ctx.fillStyle = 'rgba(0,0,0,.55)';
+  ctx.beginPath(); ctx.ellipse(W/2, scene.compare ? 470 : 620, 230, 42, 0, 0, Math.PI * 2); ctx.fill();
+  // Segmentos de progreso arriba (estilo historias)
+  for (let i = 0; i < total; i++) {
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; rr(ctx, 36 + i * ((W - 72) / total), 34, (W - 72) / total - 10, 9, 5); ctx.fill();
+    const fill = i < index ? 1 : i === index ? p : 0;
+    if (fill > 0) { ctx.fillStyle = accent; rr(ctx, 36 + i * ((W - 72) / total), 34, ((W - 72) / total - 10) * fill, 9, 5); ctx.fill(); }
   }
+  if (scene.tag) pill(ctx, scene.tag, W/2, 112, accent);
+  ctx.fillStyle = accent; ctx.font = 'bold 46px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText((scene.title || '').toUpperCase(), W/2, 196);
+  // Objeto central grande con entrada y zoom a detalle
+  const entrada = easeOut(Math.min(1, p * 3));
+  const zoom = scene.zoom ? 1 + p * 0.35 : 1 + p * 0.08;
+  const iconY = scene.compare ? 420 : 480;
+  ctx.save();
+  ctx.translate(W/2, iconY); ctx.scale(entrada * zoom, entrada * zoom);
+  ctx.shadowColor = 'rgba(255,220,120,.55)'; ctx.shadowBlur = 60;
+  ctx.font = scene.compare ? '190px system-ui' : '300px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText(scene.icon || template.emoji, 0, scene.compare ? 70 : 110);
   ctx.restore();
+  if (scene.zoom) { // lupa sobre el detalle
+    ctx.strokeStyle = accent; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(W/2 + 130, iconY - 40, 86, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W/2 + 192, iconY + 22); ctx.lineTo(W/2 + 262, iconY + 96); ctx.stroke();
+  }
+  let karaokeY = 900;
+  if (scene.compare) { drawCompare(ctx, scene.compare, p, accent); karaokeY = 920; }
+  if (scene.stat) { // contador animado
+    const v = Math.round(scene.stat.from + (scene.stat.value - scene.stat.from) * easeOut(Math.min(1, p * 1.5)));
+    ctx.fillStyle = accent; ctx.font = 'bold 130px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(String(v), W/2, 770);
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = 'bold 32px system-ui';
+    ctx.fillText(scene.stat.label, W/2, 822);
+    karaokeY = 920;
+  }
+  if (scene.cierre) {
+    ctx.font = '64px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('❤️  💬  ↗️', W/2, 800);
+    karaokeY = 900;
+  }
+  drawKaraoke(ctx, scene.text, p, index, accent, karaokeY);
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 40px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText(brand || 'EL RUBAS', W/2, H - 48);
 }
 
 const setStatus = (t) => { $('#status').textContent = t; };
 
-function speak(text) {
+function speak(text, sceneIndex = -1) {
   try {
     if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'es-MX'; u.rate = 1.02;
+    karaoke = { scene: sceneIndex, word: 0 };
+    u.onboundary = (e) => { // sincroniza el karaoke con la voz real si el teléfono lo reporta
+      if (typeof e.charIndex === 'number') {
+        karaoke = { scene: sceneIndex, word: text.slice(0, e.charIndex).split(/\s+/).filter(Boolean).length };
+      }
+    };
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   } catch { /* este navegador no tiene voz */ }
 }
@@ -241,7 +334,7 @@ async function playScenes(withVoice) {
   const ctx = $('#preview').getContext('2d');
   for (let i = 0; i < current.scenes.length; i++) {
     const s = current.scenes[i];
-    if (withVoice) speak(s.text); // narra desde la primera escena
+    if (withVoice) speak(s.text, i); // narra desde la primera escena
     // Dibuja ya la escena, aunque la animación falle o se pause.
     drawScene(ctx, s, templateOf(), current.brand, 0, i, current.scenes.length);
     const start = performance.now();

@@ -8,7 +8,7 @@ Código abierto, tuyo, guardado en GitHub. Nada depende de Google AI Studio.
 
 1. Abre la app en tu teléfono.
 2. Escribe **una sola idea** con pocas palabras. Ejemplo: «curiosidades de motos». También acepta ideas largas, sin truncarlas.
-3. Toca **Crear reel**. La app arma sola un reel de **15 segundos** (puedes cambiar la duración): guion en escenas, **imágenes** generadas por escena, **música** integrada y **voz** del teléfono en español narrando cada escena desde la primera en la vista previa. Costo **$0.00**.
+3. Toca **Crear reel**. La app arma sola un reel de **15 segundos** (puedes cambiar la duración): guion en escenas estilo **infografía animada** (fondo oscuro con foco, objeto central grande, subtítulos karaoke palabra por palabra sincronizados con la narración, contadores animados cuando hay números, comparaciones lado a lado con etiquetas, zoom a detalles y cierre con pregunta para comentarios), **música** integrada y **voz** del teléfono en español narrando cada escena desde la primera en la vista previa. Costo **$0.00**.
 4. Toca **Descargar video** o **Descargar carrusel**. La música sí va dentro del video descargado. La voz que lee las escenas se escucha en la vista previa, porque el navegador no permite grabar la voz del teléfono dentro del archivo (si la quieres en el video, grábala encima al subirlo a TikTok/YouTube). Si quieres, abre «Ver o editar las escenas» para cambiar textos.
 5. Todo queda en **Mis reels guardados** (abajo): al recargar o cerrar y abrir, tus proyectos y videos siguen ahí.
 
@@ -97,3 +97,9 @@ examples/          Proyecto de ejemplo
 ## Voz
 
 La narración de cada reel la hace solo la voz del teléfono (TTS) leyendo el texto de cada escena desde la primera. La frase grabada de Rubén fue retirada por completo: ya no se carga ni se reproduce en ningún reel. Su voz clonada leyendo textos nuevos no se puede gratis dentro del navegador; eso sería HeyGen o RunPod, con costo y su aprobación antes de gastar.
+
+## Estilo infografía animada (como el video de referencia)
+
+La plantilla por defecto imita el estilo del creador de referencia (Suzuki AX100): fondo oscuro con foco, objeto central grande, subtítulos karaoke con la palabra clave resaltada, contadores animados (años, km/h, etc.), comparaciones lado a lado con etiquetas y barras, iconos/etiquetas, zoom a detalles y cierre con pregunta y llamada a comentar.
+
+Honestidad: sin servidor ni IA pagada **no salen ilustraciones fotorrealistas** como las de ese creador. La carpeta sola no genera eso: hace falta un motor de animación (esta app, en el navegador) más assets/imágenes. Aquí el objeto central es emoji/ilustración generada en la app, a costo $0 y sin internet. Para ilustraciones realistas por escena haría falta RunPod u otro motor de imágenes, con costo y aprobación previa.
