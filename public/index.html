@@ -10,68 +10,58 @@
 <body>
 <header>
   <h1>🎬 ReelsFactory MX</h1>
-  <p id="modeBadge" class="badge">Modo local: tus proyectos se guardan en este teléfono/navegador.</p>
+  <p>Una idea. Un botón. Tu reel listo.</p>
 </header>
 
-<nav class="tabs" aria-label="Secciones">
-  <button data-tab="nuevo" class="active">Nuevo reel</button>
-  <button data-tab="mis">Mis reels</button>
-  <button data-tab="plantillas">Plantillas</button>
-  <button data-tab="descargar">Descargar</button>
-</nav>
-
 <main>
-<section id="tab-nuevo" class="tab active">
-  <label>Tu marca (sale en el video)
-    <input id="brand" value="EL RUBAS" maxlength="24">
-  </label>
-  <label>Plantilla
-    <select id="template"></select>
-  </label>
-  <label>Idea o tema
-    <input id="idea" placeholder="Ej. Por qué la turbina de un avión no se cae" maxlength="120">
-  </label>
-  <button id="btnScript" class="primary">1) Crear guion por escenas</button>
+  <label class="ideaLabel" for="idea">Escribe tu idea</label>
+  <textarea id="idea" rows="4" maxlength="240" placeholder="Ej. Curiosidades de motos que casi nadie sabe"></textarea>
 
-  <div id="scenes"></div>
-
-  <div class="card">
-    <h2>Costo estimado</h2>
-    <p id="costText">Con imágenes de plantilla y voz del teléfono: <strong>$0.00 USD</strong>.</p>
-    <label>Tope de gasto por reel (USD)
-      <input id="maxCost" type="number" min="0" step="0.10" value="1.50">
+  <div class="options">
+    <label>Duración
+      <select id="duration">
+        <option value="15" selected>15 segundos</option>
+        <option value="30">30 segundos</option>
+        <option value="45">Largo · 45 s</option>
+      </select>
     </label>
-    <label class="check"><input id="useRunpod" type="checkbox"> Usar RunPod para imágenes IA (opcional, requiere clave en el servidor)</label>
-    <p class="hint">Nada se genera con costo sin que veas el estimado y apruebes. La clave de RunPod nunca va en el código.</p>
+    <label>Estilo
+      <select id="template">
+        <option value="auto" selected>Automático</option>
+      </select>
+    </label>
   </div>
 
-  <button id="btnPreview" class="primary">2) Vista previa</button>
-  <div class="phone"><canvas id="preview" width="720" height="1280"></canvas></div>
-  <p id="status" role="status"></p>
-  <button id="btnExport" class="primary">3) Exportar video 720×1280</button>
-  <button id="btnCarousel">Exportar carrusel (imágenes)</button>
-  <div id="downloads"></div>
-</section>
+  <button id="btnCreate" class="primary big">🎬 Crear reel</button>
+  <p id="status" role="status">15 segundos · música, imágenes y voz · costo $0.</p>
 
-<section id="tab-mis" class="tab">
-  <h2>Mis reels guardados</h2>
-  <p class="hint">Al recargar la página, tus proyectos siguen aquí. Con Firebase conectado se guardan también en la nube.</p>
-  <div id="projectList"></div>
-</section>
+  <section id="result" hidden>
+    <div class="phone"><canvas id="preview" width="720" height="1280"></canvas></div>
+    <button id="btnExport" class="primary">⬇ Descargar video</button>
+    <button id="btnCarousel" class="secondary">⬇ Descargar carrusel</button>
+    <button id="btnPreview" class="secondary">▶ Ver otra vez</button>
+    <div id="downloads"></div>
+    <p class="hint">La música sí va dentro del video descargado. La voz se escucha en la vista previa; el navegador no permite grabar esa voz dentro del archivo.</p>
+    <details>
+      <summary>Ver o editar las escenas</summary>
+      <div id="scenes"></div>
+    </details>
+  </section>
 
-<section id="tab-plantillas" class="tab">
-  <h2>Plantillas</h2>
-  <div id="templateList"></div>
-</section>
+  <details class="more">
+    <summary>Opciones</summary>
+    <label>Tu marca (sale en el video)
+      <input id="brand" value="EL RUBAS" maxlength="24">
+    </label>
+  </details>
 
-<section id="tab-descargar" class="tab">
-  <h2>Descargar</h2>
-  <p>El último video exportado aparece aquí y en «Nuevo reel».</p>
-  <div id="downloadList"></div>
-</section>
+  <details class="more">
+    <summary>Mis reels guardados</summary>
+    <div id="projectList"></div>
+  </details>
 </main>
 
-<footer><small>ReelsFactory MX · Código abierto · Hecho para YouTube Shorts, TikTok y Facebook</small></footer>
+<footer><small>ReelsFactory MX · Para YouTube Shorts, TikTok y Facebook</small></footer>
 <script src="app.js"></script>
 </body>
 </html>

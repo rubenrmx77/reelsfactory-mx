@@ -7,13 +7,10 @@ Código abierto, tuyo, guardado en GitHub. Nada depende de Google AI Studio.
 ## Cómo se usa (paso a paso)
 
 1. Abre la app en tu teléfono.
-2. En **Nuevo reel**, escribe tu marca y elige plantilla: Curiosidades, Fútbol, Carros/motos o Historias.
-3. Escribe la idea. Ejemplo: «Por qué la turbina de un avión no se cae».
-4. Pulsa **Crear guion por escenas**. La app divide el tema en 4 escenas editables.
-5. Revisa el **costo estimado**. Con plantilla y voz del teléfono cuesta **$0.00**. Si activas RunPod, ves el estimado antes y hay un tope de gasto por reel (por defecto $1.50 USD). Nada se genera con costo sin tu aprobación.
-6. Pulsa **Vista previa** para verlo y escucharlo.
-7. Pulsa **Exportar video 720×1280** y luego **Descargar**. También puedes exportar **carrusel** de imágenes.
-8. Todo queda en **Mis reels**: al recargar o cerrar y abrir, tus proyectos y videos siguen ahí.
+2. Escribe **una sola idea** en el campo grande. Ejemplo: «Curiosidades de motos que casi nadie sabe».
+3. Toca **Crear reel**. La app arma sola un reel de **15 segundos** (puedes cambiar la duración): guion en escenas, **imágenes** generadas por escena, **música** integrada y **voz** del teléfono en español en la vista previa. Costo **$0.00**.
+4. Toca **Descargar video** o **Descargar carrusel**. La música sí va dentro del video descargado; la voz se escucha en la vista previa, porque el navegador no permite grabar la voz del teléfono dentro del archivo (si la quieres en el video, grábala encima al subirlo a TikTok/YouTube). Si quieres, abre «Ver o editar las escenas» para cambiar textos.
+5. Todo queda en **Mis reels guardados** (abajo): al recargar o cerrar y abrir, tus proyectos y videos siguen ahí.
 
 ## Dónde se guardan tus cosas (que no se pierdan)
 

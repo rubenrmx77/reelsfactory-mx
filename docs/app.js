@@ -1,24 +1,23 @@
 'use strict';
-/* ReelsFactory MX — fábrica de reels tipo Code Art.
-   Persistencia: IndexedDB en el dispositivo (modo local) + Firebase/Firestore+Storage
-   cuando el servidor entrega configuración en /api/config. Nunca guarda claves en el cliente. */
+/* ReelsFactory MX — flujo simple: UNA idea -> botón «Crear reel» -> vista previa -> descargar.
+   Sin claves y sin costo. Los proyectos se guardan en IndexedDB en este dispositivo. */
 
 const TEMPLATES = [
   { id:'curiosidades', name:'Curiosidades', emoji:'🧠', colors:['#0f172a','#7c3aed'], accent:'#facc15',
-    hook:'Esto casi nadie lo sabe…', scenes:['El dato que sorprende','La explicación simple','El ejemplo que lo prueba','El cierre que se comparte'] },
+    hook:'¿Sabías esto?', titles:['El gancho','El dato','La explicación','El ejemplo','El cierre'] },
   { id:'futbol', name:'Fútbol', emoji:'⚽', colors:['#052e16','#16a34a'], accent:'#ffffff',
-    hook:'Nadie habla de esto en el fútbol…', scenes:['La jugada','El error o acierto','Lo que cambió el partido','La polémica final'] },
+    hook:'Nadie habla de esto…', titles:['El gancho','La jugada','Lo que cambió','La polémica','El cierre'] },
   { id:'carros', name:'Carros y motos', emoji:'🏍️', colors:['#111827','#dc2626'], accent:'#fbbf24',
-    hook:'Si tienes carro o moto, escucha esto…', scenes:['El problema','La causa real','La solución barata','El consejo final'] },
+    hook:'Si tienes moto o carro, escucha esto…', titles:['El gancho','El dato','La causa','El consejo','El cierre'] },
   { id:'historias', name:'Historias', emoji:'🎭', colors:['#1e1b4b','#be185d'], accent:'#fde68a',
-    hook:'Esta historia empieza mal…', scenes:['El inicio','El conflicto','El giro','El final'] },
+    hook:'Esta historia empieza mal…', titles:['El inicio','El conflicto','El giro','Lo que pasó','El final'] },
 ];
 
 const $ = (s) => document.querySelector(s);
-let current = null; // proyecto actual
-let config = { firebaseConfigured:false, runpodConfigured:false, maxCostPerReelUsd:1.5, firebase:null };
+let current = null;
+let busy = false;
 
-/* ---------- IndexedDB (persistencia local real, sobrevive recargas) ---------- */
+/* ---------- Guardado local (sobrevive recargas) ---------- */
 function db() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open('reelsfactory-mx', 1);
@@ -40,73 +39,60 @@ const saveProject = (p) => store('readwrite', (s) => s.put(p));
 const listProjects = () => store('readonly', (s) => s.getAll());
 const deleteProject = (id) => store('readwrite', (s) => s.delete(id));
 
-/* ---------- Firebase (opcional, se activa solo con configuración del servidor) ---------- */
-async function maybeInitFirebase() {
-  try {
-    const r = await fetch('/api/config');
-    if (r.ok) config = await r.json();
-  } catch { /* modo local */ }
-  $('#maxCost').value = config.maxCostPerReelUsd;
-  if (config.firebaseConfigured && config.firebase) {
-    $('#modeBadge').textContent = 'Modo nube: Firebase conectado, tus proyectos se guardan también en Firestore/Storage.';
-    // Carga diferida del SDK modular de Firebase desde CDN oficial.
-    const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
-    const { getFirestore, doc, setDoc } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
-    const app = initializeApp(config.firebase);
-    const fs = getFirestore(app);
-    window.__rfSaveCloud = async (p) => setDoc(doc(fs, 'projects', p.id), { ...p, videoBlob: undefined, updatedAt: Date.now() });
-  } else {
-    $('#modeBadge').textContent = 'Modo local: tus proyectos se guardan en este teléfono/navegador y sobreviven recargas. Conecta Firebase para nube.';
-  }
+async function persist() {
+  if (!current) return;
+  current.brand = $('#brand').value.trim() || 'EL RUBAS';
+  current.updatedAt = Date.now();
+  await saveProject(current);
+  renderProjects();
 }
 
-/* ---------- Guion por escenas ---------- */
-function makeScript(idea, template) {
-  const tema = idea.trim() || 'un dato curioso';
+/* ---------- De una idea a escenas, automático ---------- */
+function pickTemplate(idea) {
+  const chosen = $('#template').value;
+  if (chosen !== 'auto') return TEMPLATES.find((t) => t.id === chosen) || TEMPLATES[0];
+  const s = idea.toLowerCase();
+  if (/(moto|carro|coche|auto|llanta|motor|mec[aá]nic)/.test(s)) return TEMPLATES[2];
+  if (/(f[uú]tbol|gol|chivas|am[eé]rica|cruz azul|partido|jugador)/.test(s)) return TEMPLATES[1];
+  if (/(historia|cuento|pas[oó]|relato|terror|miedo)/.test(s)) return TEMPLATES[3];
+  return TEMPLATES[0];
+}
+
+function cleanIdea(idea) {
+  return idea.trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '');
+}
+
+function makeScript(idea, template, totalSeconds) {
+  const tema = cleanIdea(idea) || 'un dato curioso';
+  const temaFrase = tema.charAt(0).toLowerCase() + tema.slice(1);
   const texts = [
     `${template.hook} ${tema}.`,
-    `Primero entiende esto: ${template.scenes[1].toLowerCase()} de ${tema}.`,
-    `Y aquí viene lo bueno: ${template.scenes[2].toLowerCase()}.`,
-    `Por eso ${tema} no es como te lo contaron. Sígueme para más.`,
+    `Esto es lo que casi nadie te cuenta de ${temaFrase}.`,
+    `La clave está en los detalles: por eso ${temaFrase} sorprende a todos.`,
+    `Si lo aplicas o lo compartes, vas a ver la diferencia.`,
+    `¿Cuál dato te sorprendió más? Comenta y sigue para más.`,
   ];
-  return texts.map((text, i) => ({ id: i + 1, title: template.scenes[i], text, seconds: 4 }));
+  const perScene = Math.max(3, Math.round(totalSeconds / texts.length));
+  return texts.map((text, i) => ({ id:i + 1, title:template.titles[i], text, seconds:perScene }));
 }
+
+const templateOf = () => current
+  ? (TEMPLATES.find((t) => t.id === current.templateId) || TEMPLATES[0])
+  : pickTemplate($('#idea').value);
 
 function renderScenes() {
   $('#scenes').innerHTML = current.scenes.map((s, i) => `
     <div class="scene"><h3>Escena ${i + 1} · ${s.title}</h3>
       <textarea data-scene="${i}" rows="3">${s.text}</textarea>
-      <label>Segundos <input data-seconds="${i}" type="number" min="2" max="10" value="${s.seconds}"></label>
     </div>`).join('');
   document.querySelectorAll('[data-scene]').forEach((el) => el.addEventListener('input', () => {
-    current.scenes[Number(el.dataset.scene)].text = el.value; persist();
+    current.scenes[Number(el.dataset.scene)].text = el.value;
+    persist();
+    drawScene($('#preview').getContext('2d'), current.scenes[0], templateOf(), current.brand, 0, 0, current.scenes.length);
   }));
-  document.querySelectorAll('[data-seconds]').forEach((el) => el.addEventListener('input', () => {
-    current.scenes[Number(el.dataset.seconds)].seconds = Number(el.value) || 4; persist(); updateCost();
-  }));
 }
 
-async function persist() {
-  if (!current) return;
-  current.brand = $('#brand').value;
-  current.updatedAt = Date.now();
-  await saveProject(current);
-  if (window.__rfSaveCloud) { try { await window.__rfSaveCloud(current); } catch (e) { console.warn('Firebase:', e); } }
-  renderProjects();
-}
-
-function updateCost() {
-  const useRunpod = $('#useRunpod').checked;
-  const scenes = current ? current.scenes.length : 4;
-  const est = useRunpod ? scenes * 0.05 : 0; // estimado imagen IA por escena
-  const max = Number($('#maxCost').value) || 0;
-  $('#costText').innerHTML = useRunpod
-    ? `Estimado con RunPod: <strong>$${est.toFixed(2)} USD</strong> (${scenes} imágenes). Tope: $${max.toFixed(2)}.`
-    : 'Con imágenes de plantilla y voz del teléfono: <strong>$0.00 USD</strong>.';
-  return { est, max };
-}
-
-/* ---------- Dibujo de escena (plantilla Code Art) ---------- */
+/* ---------- Dibujo vertical 720x1280 ---------- */
 function wrap(ctx, text, x, y, maxWidth, lineHeight) {
   const words = text.split(' '); let line = ''; let yy = y;
   for (const w of words) {
@@ -117,171 +103,267 @@ function wrap(ctx, text, x, y, maxWidth, lineHeight) {
   if (line) ctx.fillText(line, x, yy);
   return yy;
 }
-function drawScene(ctx, scene, template, brand, progress = 0, index = 0, total = 4) {
+
+function drawScene(ctx, scene, template, brand, progress = 0, index = 0, total = 5) {
   const W = 720, H = 1280;
   const grad = ctx.createLinearGradient(0, 0, 0, H);
   grad.addColorStop(0, template.colors[0]); grad.addColorStop(1, template.colors[1]);
   ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-  // zoom suave (movimiento tipo Code Art)
+  drawSceneImage(ctx, template, index, progress);
   const scale = 1 + progress * 0.08;
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(scale, scale); ctx.translate(-W / 2, -H / 2);
-  ctx.textAlign = 'center';
-  ctx.font = '220px system-ui'; ctx.fillText(template.emoji, W / 2, 430);
+  ctx.textAlign = 'center'; ctx.font = '220px system-ui';
+  ctx.fillText(template.emoji, W / 2, 430);
   ctx.restore();
   ctx.fillStyle = template.accent; ctx.font = 'bold 44px system-ui'; ctx.textAlign = 'center';
   ctx.fillText(scene.title.toUpperCase(), W / 2, 560);
-  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 58px system-ui';
-  wrap(ctx, scene.text, W / 2, 680, 620, 72);
-  // barra de progreso + marca
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 56px system-ui';
+  wrap(ctx, scene.text, W / 2, 680, 620, 70);
   ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(40, H - 120, W - 80, 10);
   ctx.fillStyle = template.accent; ctx.fillRect(40, H - 120, (W - 80) * ((index + progress) / total), 10);
   ctx.fillStyle = '#ffffff'; ctx.font = 'bold 40px system-ui';
-  ctx.fillText(brand || 'REELSFACTORY MX', W / 2, H - 50);
+  ctx.fillText(brand || 'EL RUBAS', W / 2, H - 50);
 }
-const templateOf = () => TEMPLATES.find((t) => t.id === $('#template').value) || TEMPLATES[0];
 
-/* ---------- Vista previa con voz del teléfono ---------- */
-async function preview() {
-  if (!current) return setStatus('Primero crea el guion.');
-  const ctx = $('#preview').getContext('2d');
-  for (let i = 0; i < current.scenes.length; i++) {
-    const s = current.scenes[i];
-    speak(s.text);
-    const start = performance.now();
-    await new Promise((resolve) => {
-      const tick = (now) => {
-        const p = Math.min(1, (now - start) / (s.seconds * 1000));
-        drawScene(ctx, s, templateOf(), $('#brand').value, p, i, current.scenes.length);
-        if (p < 1) requestAnimationFrame(tick); else resolve();
-      };
-      requestAnimationFrame(tick);
-    });
+
+/* Imagen de cada escena: ilustración generada en la app (sin costo, sin internet). */
+function drawSceneImage(ctx, template, index, progress) {
+  const W = 720, H = 1280;
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = template.accent;
+  const drift = progress * 60;
+  if (index % 5 === 0) {           // sol y montañas
+    ctx.beginPath(); ctx.arc(540 - drift, 250, 110, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.35; ctx.fillStyle = '#000000';
+    ctx.beginPath(); ctx.moveTo(0, 520); ctx.lineTo(240, 300); ctx.lineTo(480, 520); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(300, 520); ctx.lineTo(540, 330); ctx.lineTo(720, 520); ctx.closePath(); ctx.fill();
+  } else if (index % 5 === 1) {    // círculos
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.arc(90 + i * 115, 210 + (i % 2) * 130 - drift / 2, 46 + (i % 3) * 18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (index % 5 === 2) {    // franjas diagonales
+    ctx.rotate(-0.35);
+    for (let i = -2; i < 9; i++) ctx.fillRect(i * 130 + drift, -200, 52, 900);
+  } else if (index % 5 === 3) {    // ondas
+    ctx.lineWidth = 26; ctx.strokeStyle = template.accent;
+    for (let r = 0; r < 4; r++) {
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 20) {
+        const y = 200 + r * 90 + Math.sin((x + drift * 4) / 70) * 34;
+        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  } else {                          // estrellas / destellos
+    for (let i = 0; i < 26; i++) {
+      const x = (i * 173) % W, y = 90 + ((i * 211) % 420);
+      ctx.beginPath(); ctx.arc(x, y, 5 + (i % 4) * 3, 0, Math.PI * 2); ctx.fill();
+    }
   }
-  setStatus('Vista previa terminada. Si te gusta, exporta el video.');
+  ctx.restore();
 }
+
+const setStatus = (t) => { $('#status').textContent = t; };
+
 function speak(text) {
   try {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'es-MX'; u.rate = 1.02;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
-  } catch { /* sin voz en este navegador */ }
+  } catch { /* este navegador no tiene voz */ }
 }
-const setStatus = (t) => { $('#status').textContent = t; };
 
-/* ---------- Exportar video (MediaRecorder: MP4 si el navegador lo soporta, si no WebM) ---------- */
-async function exportVideo() {
-  if (!current) return setStatus('Primero crea el guion.');
-  const { est, max } = updateCost();
-  if (est > max) return setStatus(`El estimado $${est.toFixed(2)} pasa tu tope $${max.toFixed(2)}. No se generó nada.`);
-  if ($('#useRunpod').checked && !config.runpodConfigured) {
-    return setStatus('RunPod no está conectado en el servidor. Exporto con plantilla ($0) o conecta RUNPOD_API_KEY en Secrets.');
-  }
-  const canvas = $('#preview'); const ctx = canvas.getContext('2d');
-  const stream = canvas.captureStream(30);
-  const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
-    .find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
-  if (!mime) return setStatus('Este navegador no puede grabar video. Usa Chrome en Android o el render local con FFmpeg (ver README).');
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
-  const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  const done = new Promise((r) => { rec.onstop = r; });
-  rec.start(250); setStatus('Grabando tu reel… no cierres la app.');
+
+/* Música integrada: beat generado en la app, sin derechos y sin costo.
+   En vista previa suena en el teléfono; al exportar se mezcla dentro del video. */
+function startMusic(audioCtx, destination) {
+  const master = audioCtx.createGain();
+  master.gain.value = 0.16;
+  master.connect(destination);
+  const bassNotes = [110, 110, 130.81, 98]; // A2 A2 C3 G2
+  let step = 0;
+  const playStep = () => {
+    const t = audioCtx.currentTime + 0.03;
+    // bombo en cada tiempo
+    const kick = audioCtx.createOscillator(); const kg = audioCtx.createGain();
+    kick.frequency.setValueAtTime(150, t);
+    kick.frequency.exponentialRampToValueAtTime(45, t + 0.16);
+    kg.gain.setValueAtTime(0.9, t);
+    kg.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    kick.connect(kg); kg.connect(master); kick.start(t); kick.stop(t + 0.2);
+    // bajo
+    const bass = audioCtx.createOscillator(); const bg = audioCtx.createGain();
+    bass.type = 'triangle';
+    bass.frequency.value = bassNotes[Math.floor(step / 2) % bassNotes.length];
+    bg.gain.setValueAtTime(0.5, t);
+    bg.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+    bass.connect(bg); bg.connect(master); bass.start(t); bass.stop(t + 0.36);
+    // platillo en contratiempo
+    if (step % 2 === 1) {
+      const len = audioCtx.sampleRate * 0.05;
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const noise = audioCtx.createBufferSource(); noise.buffer = buf;
+      const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7000;
+      const ng = audioCtx.createGain(); ng.gain.value = 0.25;
+      noise.connect(hp); hp.connect(ng); ng.connect(master); noise.start(t);
+    }
+    step++;
+  };
+  playStep();
+  const timer = setInterval(playStep, 375); // 160 BPM en corcheas
+  return () => { clearInterval(timer); try { master.disconnect(); } catch { /* ya cerrado */ } };
+}
+
+async function playScenes(withVoice) {
+  const ctx = $('#preview').getContext('2d');
   for (let i = 0; i < current.scenes.length; i++) {
-    const s = current.scenes[i]; speak(s.text);
+    const s = current.scenes[i];
+    if (withVoice) speak(s.text);
     const start = performance.now();
     await new Promise((resolve) => {
       const tick = (now) => {
         const p = Math.min(1, (now - start) / (s.seconds * 1000));
-        drawScene(ctx, s, templateOf(), $('#brand').value, p, i, current.scenes.length);
+        drawScene(ctx, s, templateOf(), current.brand, p, i, current.scenes.length);
         if (p < 1) requestAnimationFrame(tick); else resolve();
       };
       requestAnimationFrame(tick);
     });
   }
+}
+
+async function preview() {
+  if (!current || busy) return;
+  busy = true; setButtons();
+  let stopMusic = null; let audioCtx = null;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    stopMusic = startMusic(audioCtx, audioCtx.destination);
+  } catch { /* sin música en este navegador */ }
+  await playScenes(true);
+  if (stopMusic) stopMusic();
+  if (audioCtx) { try { await audioCtx.close(); } catch { /* ya cerrado */ } }
+  busy = false; setButtons();
+  setStatus(`Así quedó: ${current.scenes.reduce((a, x) => a + x.seconds, 0)} segundos con imágenes, música y voz. Descarga el video o el carrusel.`);
+}
+
+function setButtons() {
+  ['btnCreate','btnExport','btnCarousel','btnPreview'].forEach((id) => { $('#' + id).disabled = busy; });
+}
+
+/* ---------- Descargar video / carrusel ---------- */
+async function exportVideo() {
+  if (!current || busy) return;
+  const canvas = $('#preview'); const ctx = canvas.getContext('2d');
+  let stream = canvas.captureStream(30);
+  let stopMusic = null; let audioCtx = null;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const audioDest = audioCtx.createMediaStreamDestination();
+    stopMusic = startMusic(audioCtx, audioDest);
+    stream = new MediaStream([...stream.getVideoTracks(), ...audioDest.stream.getAudioTracks()]);
+  } catch { /* exporta sin música si el navegador no deja */ }
+  const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+    .find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+  if (!mime) return setStatus('Este navegador no puede grabar video. Abre la app en Chrome de Android.');
+  busy = true; setButtons();
+  const rec = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:6_000_000 });
+  const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const done = new Promise((r) => { rec.onstop = r; });
+  rec.start(250); setStatus('Grabando tu reel con música… no cierres la app.');
+  await playScenes(true);
   rec.stop(); await done;
+  if (stopMusic) stopMusic();
+  if (audioCtx) { try { await audioCtx.close(); } catch { /* ya cerrado */ } }
   const ext = mime.includes('mp4') ? 'mp4' : 'webm';
-  const blob = new Blob(chunks, { type: mime });
+  const blob = new Blob(chunks, { type:mime });
   current.videoBlob = blob; current.videoExt = ext; current.exportedAt = Date.now();
   await persist();
   showDownload(blob, `reel-${current.id}.${ext}`);
-  setStatus(`Listo: video ${ext.toUpperCase()} 720×1280 guardado en Mis reels.`);
-}
-function showDownload(blob, name) {
-  const url = URL.createObjectURL(blob);
-  const html = `<a class="download" href="${url}" download="${name}">⬇ Descargar ${name}</a>`;
-  $('#downloads').innerHTML = html; $('#downloadList').innerHTML = html;
+  busy = false; setButtons();
+  setStatus(`Listo: video ${ext.toUpperCase()} 720×1280. Toca el botón verde para descargarlo.`);
 }
 
-/* ---------- Carrusel ---------- */
+function showDownload(blob, name) {
+  const url = URL.createObjectURL(blob);
+  $('#downloads').innerHTML = `<a class="download" href="${url}" download="${name}">⬇ Descargar ${name}</a>`;
+}
+
 async function exportCarousel() {
-  if (!current) return setStatus('Primero crea el guion.');
+  if (!current || busy) return;
   const canvas = document.createElement('canvas'); canvas.width = 720; canvas.height = 1280;
   const ctx = canvas.getContext('2d');
   $('#downloads').innerHTML = '';
   for (let i = 0; i < current.scenes.length; i++) {
-    drawScene(ctx, current.scenes[i], templateOf(), $('#brand').value, 0.5, i, current.scenes.length);
+    drawScene(ctx, current.scenes[i], templateOf(), current.brand, 0.5, i, current.scenes.length);
     const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
     const a = document.createElement('a');
     a.className = 'download'; a.href = URL.createObjectURL(blob);
     a.download = `carrusel-${i + 1}.png`; a.textContent = `⬇ Carrusel imagen ${i + 1}`;
     $('#downloads').appendChild(a);
   }
-  setStatus('Carrusel listo para descargar.');
+  setStatus('Carrusel listo: descarga cada imagen.');
 }
 
-/* ---------- Lista de proyectos ---------- */
+/* ---------- Mis reels ---------- */
 async function renderProjects() {
   const projects = (await listProjects() || []).sort((a, b) => b.updatedAt - a.updatedAt);
   $('#projectList').innerHTML = projects.length ? projects.map((p) => `
     <div class="project"><strong>${p.idea || 'Sin título'}</strong><br>
-    <small>${new Date(p.updatedAt).toLocaleString('es-MX')} · ${p.scenes.length} escenas ${p.videoBlob ? '· video guardado' : ''}</small><br>
+    <small>${new Date(p.updatedAt).toLocaleString('es-MX')} · ${p.scenes.length} escenas${p.videoBlob ? ' · video guardado' : ''}</small><br>
     <button data-open="${p.id}">Abrir</button>
     ${p.videoBlob ? `<button data-dl="${p.id}">Descargar video</button>` : ''}
     <button data-del="${p.id}">Borrar</button></div>`).join('')
-    : '<p>Todavía no hay reels. Crea el primero en «Nuevo reel».</p>';
+    : '<p>Todavía no hay reels. Escribe una idea y toca «Crear reel».</p>';
   document.querySelectorAll('[data-open]').forEach((b) => b.onclick = async () => {
     current = (await listProjects()).find((p) => p.id === b.dataset.open);
     $('#idea').value = current.idea; $('#brand').value = current.brand || 'EL RUBAS';
-    $('#template').value = current.templateId; renderScenes(); updateCost();
+    $('#result').hidden = false; renderScenes();
     drawScene($('#preview').getContext('2d'), current.scenes[0], templateOf(), current.brand, 0, 0, current.scenes.length);
-    document.querySelector('[data-tab="nuevo"]').click();
+    setStatus('Reel abierto. Descarga el video o míralo otra vez.');
+    window.scrollTo({ top:0, behavior:'smooth' });
   });
   document.querySelectorAll('[data-dl]').forEach((b) => b.onclick = async () => {
     const p = (await listProjects()).find((x) => x.id === b.dataset.dl);
-    if (p && p.videoBlob) showDownload(p.videoBlob, `reel-${p.id}.${p.videoExt || 'webm'}`);
-    document.querySelector('[data-tab="descargar"]').click();
+    if (p && p.videoBlob) { $('#result').hidden = false; showDownload(p.videoBlob, `reel-${p.id}.${p.videoExt || 'webm'}`); }
   });
   document.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => { await deleteProject(b.dataset.del); renderProjects(); });
 }
 
-/* ---------- Arranque ---------- */
-function init() {
-  $('#template').innerHTML = TEMPLATES.map((t) => `<option value="${t.id}">${t.emoji} ${t.name}</option>`).join('');
-  $('#templateList').innerHTML = TEMPLATES.map((t) => `
-    <div class="templateCard"><h3>${t.emoji} ${t.name}</h3><p>${t.hook}</p><p class="hint">${t.scenes.join(' → ')}</p></div>`).join('');
-  document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
-    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
-    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x.id === 'tab-' + b.dataset.tab));
-    if (b.dataset.tab === 'mis') renderProjects();
-  });
-  $('#btnScript').onclick = async () => {
-    const template = templateOf();
-    current = {
-      id: Date.now().toString(36), idea: $('#idea').value, brand: $('#brand').value,
-      templateId: template.id, scenes: makeScript($('#idea').value, template),
-      createdAt: Date.now(), updatedAt: Date.now(),
-    };
-    renderScenes(); updateCost(); await persist();
-    drawScene($('#preview').getContext('2d'), current.scenes[0], template, current.brand, 0, 0, current.scenes.length);
-    setStatus('Guion creado y guardado. Edita las escenas si quieres y dale vista previa.');
+/* ---------- Un solo botón ---------- */
+async function createReel() {
+  const idea = $('#idea').value.trim();
+  if (!idea) { setStatus('Primero escribe tu idea en el campo grande.'); $('#idea').focus(); return; }
+  if (busy) return;
+  const template = pickTemplate(idea);
+  current = {
+    id: Date.now().toString(36), idea, brand: $('#brand').value.trim() || 'EL RUBAS',
+    templateId: template.id,
+    scenes: makeScript(idea, template, Number($('#duration').value) || 15),
+    createdAt: Date.now(), updatedAt: Date.now(),
   };
+  $('#result').hidden = false;
+  $('#downloads').innerHTML = '';
+  renderScenes();
+  await persist();
+  setStatus('Creando tu reel…');
+  await preview();
+}
+
+function init() {
+  $('#template').innerHTML = '<option value="auto" selected>Automático</option>' +
+    TEMPLATES.map((t) => `<option value="${t.id}">${t.emoji} ${t.name}</option>`).join('');
+  $('#btnCreate').onclick = createReel;
   $('#btnPreview').onclick = preview;
   $('#btnExport').onclick = exportVideo;
   $('#btnCarousel').onclick = exportCarousel;
-  $('#useRunpod').onchange = updateCost;
-  $('#maxCost').oninput = updateCost;
-  drawScene($('#preview').getContext('2d'),
-    { title: 'Tu reel aquí', text: 'Escribe una idea y crea tu primer reel.' },
-    TEMPLATES[0], 'EL RUBAS', 0, 0, 4);
-  maybeInitFirebase().then(renderProjects);
+  $('#idea').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) createReel();
+  });
+  renderProjects();
 }
 init();
