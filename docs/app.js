@@ -17,14 +17,22 @@ const $ = (s) => document.querySelector(s);
 let current = null;
 let busy = false;
 
-/* ---------- Guardado local (sobrevive recargas) ---------- */
+/* ---------- Guardado local (sobrevive recargas) ----------
+   Nunca debe bloquear el reel: si IndexedDB falla o se cuelga
+   (pasa en algunos Android/navegadores), se sigue sin guardar. */
+function withTimeout(promise, ms, label) {
+  return Promise.race([promise, new Promise((_, reject) =>
+    setTimeout(() => reject(new Error(label || 'tiempo agotado')), ms))]);
+}
 function db() {
-  return new Promise((resolve, reject) => {
+  return withTimeout(new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error('sin IndexedDB')); return; }
     const req = indexedDB.open('reelsfactory-mx', 1);
     req.onupgradeneeded = () => req.result.createObjectStore('projects', { keyPath:'id' });
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
-  });
+    req.onblocked = () => reject(new Error('IndexedDB bloqueado'));
+  }), 2500, 'IndexedDB tardó demasiado');
 }
 async function store(mode, fn) {
   const d = await db();
@@ -43,8 +51,10 @@ async function persist() {
   if (!current) return;
   current.brand = $('#brand').value.trim() || 'EL RUBAS';
   current.updatedAt = Date.now();
-  await saveProject(current);
-  renderProjects();
+  try {
+    await saveProject(current);
+    renderProjects();
+  } catch { /* sin guardado en este teléfono: el reel sigue igual */ }
 }
 
 /* ---------- De una idea a escenas, automático ---------- */
@@ -170,6 +180,7 @@ const setStatus = (t) => { $('#status').textContent = t; };
 
 function speak(text) {
   try {
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'es-MX'; u.rate = 1.02;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
@@ -230,7 +241,7 @@ async function prepareSignature(audioCtx, destination) {
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const buffer = await audioCtx.decodeAudioData(bytes.buffer);
+    const buffer = await withTimeout(audioCtx.decodeAudioData(bytes.buffer), 2000, 'audio tardó');
     return () => {
       const src = audioCtx.createBufferSource(); src.buffer = buffer;
       const g = audioCtx.createGain(); g.gain.value = 0.95;
@@ -244,12 +255,19 @@ async function playScenes(withVoice, skipFirstVoice = false) {
   for (let i = 0; i < current.scenes.length; i++) {
     const s = current.scenes[i];
     if (withVoice && !(skipFirstVoice && i === 0)) speak(s.text);
+    // Dibuja ya la escena, aunque la animación falle o se pause.
+    drawScene(ctx, s, templateOf(), current.brand, 0, i, current.scenes.length);
     const start = performance.now();
     await new Promise((resolve) => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; resolve(); } };
+      // Respaldo: si requestAnimationFrame se pausa, la escena avanza igual.
+      setTimeout(finish, s.seconds * 1000 + 400);
       const tick = (now) => {
+        if (done) return;
         const p = Math.min(1, (now - start) / (s.seconds * 1000));
-        drawScene(ctx, s, templateOf(), current.brand, p, i, current.scenes.length);
-        if (p < 1) requestAnimationFrame(tick); else resolve();
+        try { drawScene(ctx, s, templateOf(), current.brand, p, i, current.scenes.length); } catch { finish(); return; }
+        if (p < 1) requestAnimationFrame(tick); else finish();
       };
       requestAnimationFrame(tick);
     });
@@ -261,16 +279,25 @@ async function preview() {
   busy = true; setButtons();
   let stopMusic = null; let audioCtx = null; let startSignature = null;
   try {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    stopMusic = startMusic(audioCtx, audioCtx.destination);
-    startSignature = await prepareSignature(audioCtx, audioCtx.destination);
-  } catch { /* sin música en este navegador */ }
-  if (startSignature) startSignature();
-  await playScenes(true, Boolean(startSignature));
-  if (stopMusic) stopMusic();
-  if (audioCtx) { try { await audioCtx.close(); } catch { /* ya cerrado */ } }
-  busy = false; setButtons();
-  setStatus(`Así quedó: ${current.scenes.reduce((a, x) => a + x.seconds, 0)} segundos con imágenes, música, tu voz de firma y voz de lectura. Descarga el video o el carrusel.`);
+    // Primero se ve el reel; el audio es extra y nunca lo bloquea.
+    drawScene($('#preview').getContext('2d'), current.scenes[0], templateOf(), current.brand, 0, 0, current.scenes.length);
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') await withTimeout(audioCtx.resume(), 1500, 'audio pausado').catch(() => {});
+      stopMusic = startMusic(audioCtx, audioCtx.destination);
+      startSignature = await prepareSignature(audioCtx, audioCtx.destination);
+    } catch { /* sin música en este navegador: se ve igual */ }
+    if (startSignature) { try { startSignature(); } catch { startSignature = null; } }
+    await playScenes(true, Boolean(startSignature));
+    setStatus(`Así quedó: ${current.scenes.reduce((a, x) => a + x.seconds, 0)} segundos con imágenes, música, tu voz de firma y voz de lectura. Descarga el video o el carrusel.`);
+  } catch {
+    setStatus('Tu reel está creado. Toca «Ver otra vez» o descarga el video.');
+    try { drawScene($('#preview').getContext('2d'), current.scenes[0], templateOf(), current.brand, 0, 0, current.scenes.length); } catch { /* nada */ }
+  } finally {
+    if (stopMusic) stopMusic();
+    if (audioCtx) { try { await withTimeout(audioCtx.close(), 1000, 'cerrar audio'); } catch { /* ya cerrado */ } }
+    busy = false; setButtons();
+  }
 }
 
 function setButtons() {
@@ -294,22 +321,27 @@ async function exportVideo() {
     .find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
   if (!mime) return setStatus('Este navegador no puede grabar video. Abre la app en Chrome de Android.');
   busy = true; setButtons();
-  const rec = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:6_000_000 });
-  const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  const done = new Promise((r) => { rec.onstop = r; });
-  rec.start(250); setStatus('Grabando tu reel con tu voz y música… no cierres la app.');
-  if (startSignature) startSignature();
-  await playScenes(true, Boolean(startSignature));
-  rec.stop(); await done;
-  if (stopMusic) stopMusic();
-  if (audioCtx) { try { await audioCtx.close(); } catch { /* ya cerrado */ } }
-  const ext = mime.includes('mp4') ? 'mp4' : 'webm';
-  const blob = new Blob(chunks, { type:mime });
-  current.videoBlob = blob; current.videoExt = ext; current.exportedAt = Date.now();
-  await persist();
-  showDownload(blob, `reel-${current.id}.${ext}`);
-  busy = false; setButtons();
-  setStatus(`Listo: video ${ext.toUpperCase()} 720×1280. Toca el botón verde para descargarlo.`);
+  try {
+    const rec = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:6_000_000 });
+    const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const done = new Promise((r) => { rec.onstop = r; });
+    rec.start(250); setStatus('Grabando tu reel con tu voz y música… no cierres la app.');
+    if (startSignature) { try { startSignature(); } catch { /* sigue sin firma */ } }
+    await playScenes(true, Boolean(startSignature));
+    rec.stop(); await done;
+    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(chunks, { type:mime });
+    current.videoBlob = blob; current.videoExt = ext; current.exportedAt = Date.now();
+    showDownload(blob, `reel-${current.id}.${ext}`);
+    persist(); // guardar en segundo plano, sin bloquear la descarga
+    setStatus(`Listo: video ${ext.toUpperCase()} 720×1280. Toca el botón verde para descargarlo.`);
+  } catch {
+    setStatus('No se pudo grabar el video en este navegador. Prueba el carrusel o abre la app en Chrome.');
+  } finally {
+    if (stopMusic) stopMusic();
+    if (audioCtx) { try { await withTimeout(audioCtx.close(), 1000, 'cerrar audio'); } catch { /* ya cerrado */ } }
+    busy = false; setButtons();
+  }
 }
 
 function showDownload(blob, name) {
@@ -335,7 +367,9 @@ async function exportCarousel() {
 
 /* ---------- Mis reels ---------- */
 async function renderProjects() {
-  const projects = (await listProjects() || []).sort((a, b) => b.updatedAt - a.updatedAt);
+  let projects = [];
+  try { projects = (await listProjects() || []).sort((a, b) => b.updatedAt - a.updatedAt); }
+  catch { projects = []; }
   $('#projectList').innerHTML = projects.length ? projects.map((p) => `
     <div class="project"><strong>${p.idea || 'Sin título'}</strong><br>
     <small>${new Date(p.updatedAt).toLocaleString('es-MX')} · ${p.scenes.length} escenas${p.videoBlob ? ' · video guardado' : ''}</small><br>
@@ -355,14 +389,19 @@ async function renderProjects() {
     const p = (await listProjects()).find((x) => x.id === b.dataset.dl);
     if (p && p.videoBlob) { $('#result').hidden = false; showDownload(p.videoBlob, `reel-${p.id}.${p.videoExt || 'webm'}`); }
   });
-  document.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => { await deleteProject(b.dataset.del); renderProjects(); });
+  document.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => { try { await deleteProject(b.dataset.del); } catch { /* nada */ } renderProjects(); });
 }
 
 /* ---------- Un solo botón ---------- */
 async function createReel() {
   const idea = $('#idea').value.trim();
-  if (!idea) { setStatus('Primero escribe tu idea en el campo grande.'); $('#idea').focus(); return; }
-  if (busy) return;
+  if (!idea) {
+    setStatus('✍️ Primero escribe tu idea en el campo grande, por ejemplo: «Curiosidades de motos».');
+    $('#idea').focus();
+    $('#idea').scrollIntoView({ behavior:'smooth', block:'center' });
+    return;
+  }
+  if (busy) { setStatus('Espera, tu reel se está creando…'); return; }
   const template = pickTemplate(idea);
   current = {
     id: Date.now().toString(36), idea, brand: $('#brand').value.trim() || 'EL RUBAS',
@@ -370,13 +409,23 @@ async function createReel() {
     scenes: makeScript(idea, template, Number($('#duration').value) || 15),
     createdAt: Date.now(), updatedAt: Date.now(),
   };
+  // Se muestra AL INSTANTE: vista previa visible y primera escena dibujada,
+  // antes de guardar o de cualquier audio. Nada puede dejar la pantalla vacía.
   $('#result').hidden = false;
   $('#downloads').innerHTML = '';
   renderScenes();
-  await persist();
-  setStatus('Creando tu reel…');
+  setStatus('🎬 Creando tu reel de 15 segundos…');
+  drawScene($('#preview').getContext('2d'), current.scenes[0], template, current.brand, 0, 0, current.scenes.length);
+  $('#result').scrollIntoView({ behavior:'smooth', block:'start' });
+  persist(); // guardar en segundo plano; si falla, el reel sigue
   await preview();
 }
+
+window.addEventListener('error', () => {
+  // Último respaldo: ningún error deja la app muda.
+  busy = false;
+  try { setButtons(); setStatus('Algo falló, pero tu reel sigue aquí. Toca «Crear reel» otra vez.'); } catch { /* nada */ }
+});
 
 function init() {
   $('#template').innerHTML = '<option value="auto" selected>Automático</option>' +
