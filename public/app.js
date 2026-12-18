@@ -219,11 +219,31 @@ function startMusic(audioCtx, destination) {
   return () => { clearInterval(timer); try { master.disconnect(); } catch { /* ya cerrado */ } };
 }
 
-async function playScenes(withVoice) {
+
+/* Voz de Rubén como firma: su grabación real (voz-rubas.js) suena al inicio,
+   en la vista previa y mezclada dentro del video descargado.
+   No es clonación: no lee textos nuevos, es su frase grabada de intro. */
+async function prepareSignature(audioCtx, destination) {
+  try {
+    const b64 = window.VOZ_RUBAS_MP3_BASE64;
+    if (!b64) return null;
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const buffer = await audioCtx.decodeAudioData(bytes.buffer);
+    return () => {
+      const src = audioCtx.createBufferSource(); src.buffer = buffer;
+      const g = audioCtx.createGain(); g.gain.value = 0.95;
+      src.connect(g); g.connect(destination); src.start();
+    };
+  } catch { return null; }
+}
+
+async function playScenes(withVoice, skipFirstVoice = false) {
   const ctx = $('#preview').getContext('2d');
   for (let i = 0; i < current.scenes.length; i++) {
     const s = current.scenes[i];
-    if (withVoice) speak(s.text);
+    if (withVoice && !(skipFirstVoice && i === 0)) speak(s.text);
     const start = performance.now();
     await new Promise((resolve) => {
       const tick = (now) => {
@@ -239,16 +259,18 @@ async function playScenes(withVoice) {
 async function preview() {
   if (!current || busy) return;
   busy = true; setButtons();
-  let stopMusic = null; let audioCtx = null;
+  let stopMusic = null; let audioCtx = null; let startSignature = null;
   try {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     stopMusic = startMusic(audioCtx, audioCtx.destination);
+    startSignature = await prepareSignature(audioCtx, audioCtx.destination);
   } catch { /* sin música en este navegador */ }
-  await playScenes(true);
+  if (startSignature) startSignature();
+  await playScenes(true, Boolean(startSignature));
   if (stopMusic) stopMusic();
   if (audioCtx) { try { await audioCtx.close(); } catch { /* ya cerrado */ } }
   busy = false; setButtons();
-  setStatus(`Así quedó: ${current.scenes.reduce((a, x) => a + x.seconds, 0)} segundos con imágenes, música y voz. Descarga el video o el carrusel.`);
+  setStatus(`Así quedó: ${current.scenes.reduce((a, x) => a + x.seconds, 0)} segundos con imágenes, música, tu voz de firma y voz de lectura. Descarga el video o el carrusel.`);
 }
 
 function setButtons() {
@@ -260,11 +282,12 @@ async function exportVideo() {
   if (!current || busy) return;
   const canvas = $('#preview'); const ctx = canvas.getContext('2d');
   let stream = canvas.captureStream(30);
-  let stopMusic = null; let audioCtx = null;
+  let stopMusic = null; let audioCtx = null; let startSignature = null;
   try {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const audioDest = audioCtx.createMediaStreamDestination();
     stopMusic = startMusic(audioCtx, audioDest);
+    startSignature = await prepareSignature(audioCtx, audioDest);
     stream = new MediaStream([...stream.getVideoTracks(), ...audioDest.stream.getAudioTracks()]);
   } catch { /* exporta sin música si el navegador no deja */ }
   const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
@@ -274,8 +297,9 @@ async function exportVideo() {
   const rec = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:6_000_000 });
   const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const done = new Promise((r) => { rec.onstop = r; });
-  rec.start(250); setStatus('Grabando tu reel con música… no cierres la app.');
-  await playScenes(true);
+  rec.start(250); setStatus('Grabando tu reel con tu voz y música… no cierres la app.');
+  if (startSignature) startSignature();
+  await playScenes(true, Boolean(startSignature));
   rec.stop(); await done;
   if (stopMusic) stopMusic();
   if (audioCtx) { try { await audioCtx.close(); } catch { /* ya cerrado */ } }
