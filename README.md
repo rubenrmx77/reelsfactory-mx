@@ -60,7 +60,18 @@ Requisitos para el render local: Node 18+ y FFmpeg.
 
 ## Desplegar para usarlo desde el teléfono
 
-Opciones simples, el código es el mismo:
+### GitHub Pages (gratis, ya preparado)
+
+La carpeta `docs/` trae la versión estática lista. Para activarla una sola vez:
+
+1. En GitHub abre el repositorio → **Settings → Pages**.
+2. En **Build and deployment → Source** elige **Deploy from a branch**.
+3. Elige rama **main** y carpeta **/docs**, y pulsa **Save**.
+4. En unos minutos la app queda en: https://rubenrmx77.github.io/reelsfactory-mx/
+
+En GitHub Pages la app guarda en el teléfono (IndexedDB) a costo $0. Para guardado permanente en la nube se conecta Firebase como se explica arriba.
+
+Otras opciones, el código es el mismo:
 
 - **Firebase Hosting + Firestore/Storage** (todo en un solo lugar).
 - **Cloud Run** con este servidor Node (`npm start`, puerto por `PORT`).
@@ -71,6 +82,7 @@ Importante: para grabar video en el navegador (MediaRecorder) la página debe se
 ## Estructura
 
 ```text
+docs/              Versión estática para GitHub Pages (gratis)
 public/            App móvil (Nuevo reel, Mis reels, Plantillas, Descargar)
 server.mjs         Servidor mínimo + /api/config (sin exponer claves)
 scripts/           Render demo con FFmpeg y prueba de persistencia

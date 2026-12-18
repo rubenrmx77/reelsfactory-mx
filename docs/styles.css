@@ -1,0 +1,14 @@
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1020;color:#f4f6ff}
+header{padding:16px}h1{margin:0;font-size:26px}.badge{background:#17203f;border:1px solid #2b3a6b;border-radius:999px;padding:8px 12px;font-size:13px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:0 16px 12px}.tabs button{flex:1;white-space:nowrap}
+button{background:#1c2750;color:#fff;border:1px solid #35457f;border-radius:14px;padding:14px;font-size:16px;cursor:pointer}
+button.active{background:#e11d48;border-color:#e11d48}button.primary{display:block;width:100%;background:#e11d48;border-color:#e11d48;font-weight:700;margin:14px 0}
+main{padding:0 16px 32px;max-width:760px;margin:auto}.tab{display:none}.tab.active{display:block}
+label{display:block;margin:14px 0;font-weight:600}input,select,textarea{width:100%;margin-top:6px;padding:14px;border-radius:12px;border:1px solid #35457f;background:#111936;color:#fff;font-size:16px}
+.check{font-weight:400}.check input{width:auto}.card{background:#111936;border:1px solid #2b3a6b;border-radius:16px;padding:16px;margin:16px 0}
+.scene{background:#111936;border:1px solid #2b3a6b;border-radius:16px;padding:14px;margin:12px 0}.scene h3{margin:0 0 8px}
+.phone{max-width:360px;margin:16px auto;aspect-ratio:9/16;background:#000;border-radius:24px;overflow:hidden;border:4px solid #2b3a6b}
+canvas{width:100%;height:100%;display:block}.hint{color:#b9c2e8;font-size:14px}
+.project,.templateCard{background:#111936;border:1px solid #2b3a6b;border-radius:16px;padding:14px;margin:12px 0}
+a.download{display:block;text-align:center;background:#16a34a;color:#fff;text-decoration:none;font-weight:700;border-radius:14px;padding:16px;margin:12px 0}
+footer{text-align:center;padding:20px;color:#8fa0d8}
