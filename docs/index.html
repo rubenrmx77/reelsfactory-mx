@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ReelsFactory MX</title>
 <meta name="theme-color" content="#0b1020">
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 <header>
@@ -14,8 +14,14 @@
 </header>
 
 <main>
-  <label class="ideaLabel" for="idea">Escribe tu idea</label>
-  <textarea id="idea" rows="4" maxlength="240" placeholder="Ej. Curiosidades de motos que casi nadie sabe"></textarea>
+  <label class="ideaLabel" for="idea">Escribe tu idea <small>(pocas palabras bastan)</small></label>
+  <textarea id="idea" rows="3" placeholder="Ej. curiosidades de motos"></textarea>
+  <div class="examples" aria-label="Ejemplos de ideas cortas">
+    <button type="button" class="chip" data-example="curiosidades de motos">curiosidades de motos</button>
+    <button type="button" class="chip" data-example="historia de terror">historia de terror</button>
+    <button type="button" class="chip" data-example="datos del América">datos del América</button>
+  </div>
+  <p class="hint">Con 2 o 3 palabras alcanza. Si quieres, también puedes escribir una idea larga.</p>
 
   <div class="options">
     <label>Duración
@@ -62,7 +68,7 @@
 </main>
 
 <footer><small>ReelsFactory MX · Para YouTube Shorts, TikTok y Facebook</small></footer>
-<script src="voz-rubas.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="voz-rubas.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

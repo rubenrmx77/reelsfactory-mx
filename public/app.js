@@ -73,7 +73,13 @@ function cleanIdea(idea) {
 }
 
 function makeScript(idea, template, totalSeconds) {
-  const tema = cleanIdea(idea) || 'un dato curioso';
+  // Prompt corto o largo: el texto completo se guarda tal cual en el proyecto.
+  // Para las escenas se usa un tema breve (primera frase / primeras palabras)
+  // para que el texto en pantalla se lea bien en 15 segundos.
+  const completa = cleanIdea(idea) || 'un dato curioso';
+  const primeraFrase = completa.split(/(?<=[.!?])\s+/)[0].replace(/[.!?]+$/, '');
+  const palabras = primeraFrase.split(' ');
+  const tema = palabras.length > 10 ? palabras.slice(0, 10).join(' ') : primeraFrase;
   const temaFrase = tema.charAt(0).toLowerCase() + tema.slice(1);
   const texts = [
     `${template.hook} ${tema}.`,
@@ -396,7 +402,7 @@ async function renderProjects() {
 async function createReel() {
   const idea = $('#idea').value.trim();
   if (!idea) {
-    setStatus('✍️ Primero escribe tu idea en el campo grande, por ejemplo: «Curiosidades de motos».');
+    setStatus('✍️ Escribe tu idea con pocas palabras, por ejemplo: «curiosidades de motos».');
     $('#idea').focus();
     $('#idea').scrollIntoView({ behavior:'smooth', block:'center' });
     return;
@@ -431,6 +437,11 @@ function init() {
   $('#template').innerHTML = '<option value="auto" selected>Automático</option>' +
     TEMPLATES.map((t) => `<option value="${t.id}">${t.emoji} ${t.name}</option>`).join('');
   $('#btnCreate').onclick = createReel;
+  document.querySelectorAll('[data-example]').forEach((b) => b.onclick = () => {
+    $('#idea').value = b.dataset.example;
+    $('#idea').focus();
+    setStatus('Listo: toca «Crear reel».');
+  });
   $('#btnPreview').onclick = preview;
   $('#btnExport').onclick = exportVideo;
   $('#btnCarousel').onclick = exportCarousel;

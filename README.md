@@ -7,7 +7,7 @@ Código abierto, tuyo, guardado en GitHub. Nada depende de Google AI Studio.
 ## Cómo se usa (paso a paso)
 
 1. Abre la app en tu teléfono.
-2. Escribe **una sola idea** en el campo grande. Ejemplo: «Curiosidades de motos que casi nadie sabe».
+2. Escribe **una sola idea** con pocas palabras. Ejemplo: «curiosidades de motos». También acepta ideas largas, sin truncarlas.
 3. Toca **Crear reel**. La app arma sola un reel de **15 segundos** (puedes cambiar la duración): guion en escenas, **imágenes** generadas por escena, **música** integrada, **tu voz de firma** (grabación real de EL RUBAS al inicio) y **voz** del teléfono en español en la vista previa. Costo **$0.00**.
 4. Toca **Descargar video** o **Descargar carrusel**. Tu voz de firma y la música sí van dentro del video descargado. La voz que lee las escenas se escucha en la vista previa, porque el navegador no permite grabar la voz del teléfono dentro del archivo (si la quieres en el video, grábala encima al subirlo a TikTok/YouTube). Si quieres, abre «Ver o editar las escenas» para cambiar textos.
 5. Todo queda en **Mis reels guardados** (abajo): al recargar o cerrar y abrir, tus proyectos y videos siguen ahí.
