@@ -237,26 +237,6 @@ function startMusic(audioCtx, destination) {
 }
 
 
-/* Frase grabada de Rubén (voz-rubas.js): SOLO se reproduce si él toca
-   «Escuchar mi voz». Nunca suena automática en la vista previa ni se mezcla
-   en el video descargado, para que no repita la frase de fútbol en cada reel.
-   No es clonación: no lee textos nuevos. */
-async function prepareVoiceClip(audioCtx, destination) {
-  try {
-    const b64 = window.VOZ_RUBAS_MP3_BASE64;
-    if (!b64) return null;
-    const bin = atob(b64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const buffer = await withTimeout(audioCtx.decodeAudioData(bytes.buffer), 2000, 'audio tardó');
-    return () => {
-      const src = audioCtx.createBufferSource(); src.buffer = buffer;
-      const g = audioCtx.createGain(); g.gain.value = 0.95;
-      src.connect(g); g.connect(destination); src.start();
-    };
-  } catch { return null; }
-}
-
 async function playScenes(withVoice) {
   const ctx = $('#preview').getContext('2d');
   for (let i = 0; i < current.scenes.length; i++) {
@@ -302,24 +282,6 @@ async function preview() {
     if (stopMusic) stopMusic();
     if (audioCtx) { try { await withTimeout(audioCtx.close(), 1000, 'cerrar audio'); } catch { /* ya cerrado */ } }
     busy = false; setButtons();
-  }
-}
-
-/* Botón opcional «Escuchar mi voz»: apagado por defecto. Solo este toque
-   reproduce la frase grabada; nunca entra automática al reel. */
-async function playMyVoice() {
-  let audioCtx = null;
-  try {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') await withTimeout(audioCtx.resume(), 1500, 'audio pausado').catch(() => {});
-    const playClip = await prepareVoiceClip(audioCtx, audioCtx.destination);
-    if (!playClip) { setStatus('No se pudo reproducir tu voz en este navegador.'); return; }
-    playClip();
-    setStatus('Escuchando tu voz grabada. No va automática en tus reels.');
-    setTimeout(() => { try { audioCtx.close(); } catch { /* ya cerrado */ } }, 6000);
-  } catch {
-    setStatus('No se pudo reproducir tu voz en este navegador.');
-    if (audioCtx) { try { audioCtx.close(); } catch { /* ya cerrado */ } }
   }
 }
 
@@ -458,7 +420,6 @@ function init() {
     setStatus('Listo: toca «Crear reel».');
   });
   $('#btnPreview').onclick = preview;
-  $('#btnMyVoice').onclick = playMyVoice;
   $('#btnExport').onclick = exportVideo;
   $('#btnCarousel').onclick = exportCarousel;
   $('#idea').addEventListener('keydown', (e) => {
